@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>商品秒杀</title>
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            font-family: Arial, sans-serif;
+        }
+        .seckill-header {
+            background: linear-gradient(to right, #ff4e50, #ff6b6b);
+            color: white;
+            padding: 20px;
+            border-radius: 8px 8px 0 0;
+            text-align: center;
+        }
+        .countdown {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 10px;
+            font-size: 24px;
+        }
+        .countdown-item {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 5px 10px;
+            border-radius: 4px;
+        }
+        .product-card {
+            border: 1px solid #ddd;
+            border-radius: 0 0 8px 8px;
+            padding: 20px;
+            background-color: #fff;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .product-info {
+            display: flex;
+            gap: 20px;
+        }
+        .product-image {
+            width: 200px;
+            height: 200px;
+            background-color: #f5f5f5;
+            border-radius: 4px;
+        }
+        .product-details {
+            flex: 1;
+        }
+        .product-title {
+            font-size: 20px;
+            color: #333;
+            margin-bottom: 15px;
+        }
+        .product-price {
+            font-size: 24px;
+            color: #ff4e50;
+            margin-bottom: 10px;
+        }
+        .original-price {
+            color: #999;
+            text-decoration: line-through;
+            margin-left: 10px;
+            font-size: 16px;
+        }
+        .product-stock {
+            font-size: 16px;
+            color: #666;
+            margin-bottom: 20px;
+        }
+        .seckill-btn {
+            background-color: #ff4e50;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            font-size: 18px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            width: 100%;
+        }
+        .seckill-btn:hover {
+            background-color: #ff3a3d;
+        }
+        .seckill-btn:disabled {
+            background-color: #999;
+            cursor: not-allowed;
+        }
+        .result-message {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 4px;
+            text-align: center;
+        }
+        .success {
+            background-color: #f0f9eb;
+            color: #67c23a;
+        }
+        .error {
+            background-color: #fef0f0;
+            color: #f56c6c;
+        }
+    </style>
+</head>
+<body>
+    <div id="app" class="container">
+        <div class="seckill-header">
+            <h2>限时秒杀</h2>
+            <div class="countdown">
+                <span class="countdown-item">{{ countdown.hours }}</span> :
+                <span class="countdown-item">{{ countdown.minutes }}</span> :
+                <span class="countdown-item">{{ countdown.seconds }}</span>
+            </div>
+        </div>
+        <div class="product-card">
+            <div class="product-info">
+                <div class="product-image">
+                    <img v-if="product.img" :src="product.img" alt="商品图片" style="width: 100%; height: 100%; object-fit: cover;">
+                </div>
+                <div class="product-details">
+                    <h1 class="product-title">【秒杀专属】{{ product.name }}</h1>
+                    <div class="product-price">
+                        ￥{{ product.price }}
+                        <span class="original-price">￥{{ product.originalPrice || 399 }}</span>
+                    </div>
+                    <div class="product-stock">剩余库存：{{ product.availableStock }}</div>
+                    <button class="seckill-btn" 
+                            @click="seckill" 
+                            :disabled="btnDisabled">{{ btnText }}</button>
+                </div>
+            </div>
+            <div v-if="result" 
+                 class="result-message" 
+                 :class="{ success: isSuccess, error: !isSuccess }">
+                {{ result }}
+            </div>
+        </div>
+    </div>
+
+    <script>
+        new Vue({
+            el: '#app',
+            data: {
+                product: {
+                    name: '加载中...',
+                    price: 0,
+                    originalPrice: 399,
+                    availableStock: 0,
+                    img: ''
+                },
+                countdown: {
+                    hours: '00',
+                    minutes: '25',
+                    seconds: '27'
+                },
+                btnDisabled: false,
+                btnText: '立即秒杀',
+                result: '',
+                isSuccess: false
+            },
+            mounted() {
+                this.loadProduct();
+                this.startCountdown();
+            },
+            methods: {
+              loadProduct() {
+                axios.get('/product/1')
+                    .then(response => {
+                        console.log('商品数据:', response.data); // 添加日志
+                        if (response.data && response.data.name) { // 更严格的数据检查
+                            this.product = {
+                                name: response.data.name || '商品加载失败',
+                                price: response.data.price || 0,
+                                originalPrice: 399,
+                                availableStock: response.data.availableStock || 0,
+                                img: response.data.img || ''
+                            };
+                        } else {
+                            throw new Error('商品数据格式不正确');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('加载商品信息失败:', error);
+                        this.result = '加载商品信息失败: ' + error.message;
+                        this.isSuccess = false;
+                        this.product = {
+                            name: '加载失败',
+                            price: 0,
+                            originalPrice: 399,
+                            availableStock: 0,
+                            img: ''
+                        };
+                    });
+            },
+                startCountdown() {
+                    // 设置倒计时结束时间为当前时间加1小时
+                    const endTime = new Date().getTime() + 3600000;
+                    
+                    const timer = setInterval(() => {
+                        const now = new Date().getTime();
+                        const distance = endTime - now;
+                        
+                        if (distance < 0) {
+                            clearInterval(timer);
+                            this.btnDisabled = true;
+                            this.btnText = '秒杀已结束';
+                            return;
+                        }
+                        
+                        const hours = Math.floor(distance / (1000 * 60 * 60));
+                        const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+                        const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+                        
+                        this.countdown = {
+                            hours: hours.toString().padStart(2, '0'),
+                            minutes: minutes.toString().padStart(2, '0'),
+                            seconds: seconds.toString().padStart(2, '0')
+                        };
+                    }, 1000);
+                },
+                seckill() {
+                    this.btnDisabled = true;
+                    this.btnText = '秒杀中...';
+                    this.result = '';
+
+                    axios.post('/seckill', {
+                        userId: 1,
+                        productId: 1
+                    })
+                    .then(response => {
+                        this.result = response.data;
+                        this.isSuccess = response.data.includes('成功');
+                        if (this.isSuccess) {
+                            this.btnText = '秒杀成功';
+                            this.product.availableStock--;
+                        } else {
+                            this.btnText = '立即秒杀';
+                            this.btnDisabled = false;
+                        }
+                    })
+                    .catch(error => {
+                        this.result = error.response?.data || '秒杀失败，请重试';
+                        this.isSuccess = false;
+                        this.btnText = '立即秒杀';
+                        this.btnDisabled = false;
+                    });
+                }
+            }
+        });
+    </script>
+</body>
+</html>
